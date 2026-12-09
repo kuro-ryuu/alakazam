@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Wand Duel</title>
+<meta name="claude:search" content="A Modulino Movement-controlled magic duel. Lunge opens two portals and sends a spear that slows enemy attacks for 2 seconds. Circle opens portals that redirect enemy attacks.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0b0b1e;--ink:#e9e6ff;--dim:#9a96c8;--chip:rgba(20,18,50,.75);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:Georgia,'Times New Roman',serif;overflow:hidden}
+canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}
+#legend{position:fixed;left:0;right:0;bottom:calc(10px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 8px;pointer-events:none}
+.chip{background:var(--chip);border:1px solid #4b4690;border-radius:10px;padding:6px 10px;font-size:13px;backdrop-filter:blur(4px)}
+.chip b{font-size:16px;margin-right:4px}.o b{color:#ff9a4d}.l b{color:#ffe66b}.d b{color:#6bd6ff}
+.p b{color:#c98aff}.s b{color:#f5f2ff}.h b{color:#58d68d}
+.chip small{color:var(--dim);display:block;font-size:11px}
+#movement-status{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:6px 10px;border:1px solid #4b4690;border-radius:10px;background:var(--chip);color:var(--dim);font:12px Georgia,serif;white-space:nowrap;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="movement-status" role="status" aria-live="polite">Connecting to Modulino…</div>
+<div id="legend">
+  <div class="chip o"><b>↕ Updown</b>Fireball<small>draw vertical · 30 mana</small></div>
+  <div class="chip d"><b>〰 Wave</b>Ward<small>defense · blocks 4s · 20 mana</small></div>
+  <div class="chip l"><b>ϟ Snake</b>Lightning<small>draw a snake-like line · 15 mana</small></div>
+  <div class="chip p"><b>◯ Circle</b>Portals<small>redirects one attack · 20 mana</small></div>
+  <div class="chip s"><b>→ Right / Lunge</b>Ice Spear<small>or arrow · slows attacks 2s · 30 mana</small></div>
+  <div class="chip h"><b>↗ Diagonal</b>Heal<small>draw diagonal · up to 25 HP · 20 mana</small></div>
+</div>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+let W,H;
+function rs(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
+addEventListener('resize',rs);rs();
+const stars=Array.from({length:80},()=>({x:Math.random(),y:Math.random()*.7,r:Math.random()*1.5+.3,p:Math.random()*6}));
+let m={x:W/2,y:H/2},drawing=false,pts=[],ghosts=[],proj=[],fx=[];
+let P,E,toast={t:'',life:0,col:'#fff'},over=null,time=0,portal={life:0,used:false,entry:null};
+const MAX_HP=100,HEAL_AMOUNT=25,MAX_MANA=100,MANA_REGEN=12,SPELL_MANA_COST={fire:30,ward:20,bolt:15,portal:20,spear:30,heal:20};
+function reset(){P={hp:MAX_HP,shield:0,mana:MAX_MANA,exhausted:false};E={hp:100,t:2,hit:0,attackSlow:0};proj=[];fx=[];portal={life:0,used:false,entry:null};over=null}
+reset();
+const pp=()=>({x:W*.13,y:H*.62}), ep=()=>({x:W*.84,y:H*.45+Math.sin(time*1.5)*14});
+const portalEntry=()=>{if(portal.life>0&&portal.entry)return portal.entry;const a=pp(),e=ep();return{x:a.x+(e.x-a.x)*.55,y:a.y-20+(e.y-(a.y-20))*.55}};
+const portalExit=()=>{const e=ep();return{x:e.x,y:e.y-90}};
+const say=(t,col)=>toast={t,life:1.4,col};
+const movementSpells={updown:'fire',wave:'ward',snake:'bolt',lunge:'spear',circle:'portal',diagonal:'heal'};
+const movementStatus=document.getElementById('movement-status');
+let movementCursor=0,movementConnected=null;
+function setMovementStatus(connected){
+  if(movementConnected===connected)return;
+  movementConnected=connected;
+  movementStatus.textContent=connected?'Modulino connected':'Movement connection unavailable';
+  movementStatus.style.color=connected?'#6bd6ff':'#ff9a4d';
+}
+async function pollMovement(){
+  try{
+    const response=await fetch(`/movement?after=${movementCursor}`,{cache:'no-store'});
+    if(!response.ok&&response.status!==204)throw new Error(`Movement endpoint returned ${response.status}`);
+    setMovementStatus(true);
+    if(response.status===200){
+      const event=await response.json();
+      if(Number.isSafeInteger(event.id)&&event.id>movementCursor){
+        movementCursor=event.id;
+        const spell=movementSpells[event.movement];
+        if(spell)castSpell(spell);
+      }
+    }
+    setTimeout(pollMovement,120);
+  }catch(error){
+    console.error('Unable to receive Modulino movement:',error);
+    setMovementStatus(false);
+    setTimeout(pollMovement,1000);
+  }
+}
+
+function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);m=pos(e);if(over){reset();return}drawing=true;pts=[{...m}]});
+c.addEventListener('pointermove',e=>{m=pos(e);if(drawing){const l=pts[pts.length-1];if(Math.hypot(m.x-l.x,m.y-l.y)>3)pts.push({...m})}});
+c.addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;cast(pts);pts=[]});
+
+function pathLen(p){let s=0;for(let i=1;i<p.length;i++)s+=Math.hypot(p[i].x-p[i-1].x,p[i].y-p[i-1].y);return s}
+function gestureCenter(p){
+  const bounds=p.reduce((b,q)=>({minX:Math.min(b.minX,q.x),maxX:Math.max(b.maxX,q.x),minY:Math.min(b.minY,q.y),maxY:Math.max(b.maxY,q.y)}),
+    {minX:Infinity,maxX:-Infinity,minY:Infinity,maxY:-Infinity});
+  return{x:(bounds.minX+bounds.maxX)/2,y:(bounds.minY+bounds.maxY)/2};
+}
+function resample(p,n){const L=pathLen(p),st=L/(n-1);let o=[{...p[0]}],d=0;
+  for(let i=1;i<p.length;i++){let a=p[i-1],b=p[i],s=Math.hypot(b.x-a.x,b.y-a.y);
+    while(s>0&&d+s>=st){const t=(st-d)/s;a={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};o.push(a);s=Math.hypot(b.x-a.x,b.y-a.y);d=0}
+    d+=s}
+  while(o.length<n)o.push({...p[p.length-1]});return o}
+function isArrow(p){
+  const start=p[0],length=pathLen(p);
+  let tipIndex=1,tipDistance=0;
+  for(let i=1;i<p.length;i++){
+    const distance=Math.hypot(p[i].x-start.x,p[i].y-start.y);
+    if(distance>tipDistance){tipDistance=distance;tipIndex=i}
+  }
+  if(tipDistance<length*.2||pathLen(p.slice(0,tipIndex+1))<length*.4)return false;
+  const ux=(p[tipIndex].x-start.x)/tipDistance,uy=(p[tipIndex].y-start.y)/tipDistance;
+  let positiveSide=0,negativeSide=0;
+  for(let i=tipIndex+1;i<p.length;i++){
+    const dx=p[i].x-start.x,dy=p[i].y-start.y;
+    const along=dx*ux+dy*uy,side=dx*uy-dy*ux;
+    if(along>tipDistance*.45&&along<tipDistance*.98){
+      positiveSide=Math.max(positiveSide,side);
+      negativeSide=Math.min(negativeSide,side);
+    }
+  }
+  return positiveSide>tipDistance*.1&&negativeSide< -tipDistance*.1;
+}
+function isSnake(p){
+  const start=p[0],end=p[p.length-1],dx=end.x-start.x,dy=end.y-start.y,chord=Math.hypot(dx,dy);
+  if(chord<40)return false;
+  const ux=dx/chord,uy=dy/chord;
+  let maxSide=0,minSide=0;
+  for(const q of p){
+    const side=(q.x-start.x)*uy-(q.y-start.y)*ux;
+    maxSide=Math.max(maxSide,side);
+    minSide=Math.min(minSide,side);
+  }
+  const amplitude=Math.max(10,chord*.08);
+  return maxSide>amplitude&&minSide< -amplitude;
+}
+function recognize(p){
+  const L=pathLen(p);if(p.length<4||L<90)return null;
+  const chord=Math.hypot(p[p.length-1].x-p[0].x,p[p.length-1].y-p[0].y),ratio=chord/L;
+  const r=resample(p,32);let turn=0;
+  for(let i=2;i<r.length;i++){const ax=r[i-1].x-r[i-2].x,ay=r[i-1].y-r[i-2].y,bx=r[i].x-r[i-1].x,by=r[i].y-r[i-1].y;turn+=Math.atan2(ax*by-ay*bx,ax*bx+ay*by)}
+  let rev=0,dir=0,ext=p[0].x;
+  for(const q of p){if(dir>=0&&q.x>ext)ext=q.x;if(dir<=0&&q.x<ext)ext=q.x;
+    if(dir>=0&&ext-q.x>28){if(dir!==0)rev++;dir=-1;ext=q.x}
+    else if(dir<=0&&q.x-ext>28){if(dir!==0)rev++;dir=1;ext=q.x}}
+  if(Math.abs(turn)>5.2&&ratio<.28)return'portal';
+  if(isArrow(p))return'spear';
+  if(Math.abs(turn)>4.7&&ratio<.4)return'ward';
+  if(isSnake(p))return'bolt';
+  if(rev>=2)return'bolt';
+  const signedDx=p[p.length-1].x-p[0].x,dx=Math.abs(signedDx),dy=Math.abs(p[p.length-1].y-p[0].y);
+  if(ratio>.85&&signedDx>0&&dy<dx*.2)return'spear';
+  if(ratio>.85&&dy>dx*.2){
+    if(dx<dy*.2)return'fire';
+    return'heal';
+  }
+  if(ratio<.85)return'fire';
+  return'fizzle'}
+
+function castSpell(s,origin={x:pp().x,y:pp().y-60},portalPosition=null){
+  if(over)return;
+  if(s==='heal'&&P.hp>=MAX_HP){say('HEALTH FULL','#58d68d');return}
+  if(P.exhausted){say('MANA DEPLETED · WAIT FOR FULL','#6bd6ff');return}
+  const cost=SPELL_MANA_COST[s];
+  if(P.mana<cost){say('NOT ENOUGH MANA','#6bd6ff');return}
+  P.mana-=cost;
+  if(P.mana<=0){P.mana=0;P.exhausted=true}
+  const a=pp(),e=ep();
+  let col='#bbb';
+  if(s==='heal'){const healed=Math.min(HEAL_AMOUNT,MAX_HP-P.hp);P.hp+=healed;col='#58d68d';say(`HEALED +${healed}`,col);fx.push({k:'ring',x:a.x,y:a.y,life:.6,col})}
+  else if(s==='portal'){portal={life:4,used:false,entry:portalPosition};col='#c98aff';say('PORTALS OPEN',col);
+    const entry=portalEntry(),exit=portalExit();fx.push({k:'ring',x:entry.x,y:entry.y,life:.6,col});fx.push({k:'ring',x:exit.x,y:exit.y,life:.6,col})}
+  else if(s==='spear'){col='#f5f2ff';say('ICE SPEAR',col);
+    const start={x:a.x+30,y:a.y-40},dx=e.x-start.x,dy=e.y-start.y,d=Math.hypot(dx,dy);
+    proj.push({x:start.x,y:start.y,vx:dx/d*640,vy:dy/d*640,own:'p',col,r:7,dmg:20,spear:true})}
+  else if(s==='ward'){P.shield=4;col='#6bd6ff';say('WARD','#6bd6ff');fx.push({k:'ring',x:a.x,y:a.y,life:.6,col})}
+  else if(s==='bolt'){E.hp-=16;E.hit=.3;col='#ffe66b';say('LIGHTNING','#ffe66b');
+    const b=[{x:origin.x,y:origin.y}],n=9;for(let i=1;i<=n;i++)b.push({x:origin.x+(e.x-origin.x)*i/n+(i<n?(Math.random()-.5)*60:0),y:origin.y+(e.y-origin.y)*i/n+(i<n?(Math.random()-.5)*60:0)});
+    fx.push({k:'bolt',pts:b,life:.3});fx.push({k:'burst',x:e.x,y:e.y,life:.4,col})}
+  else if(s==='fire'){col='#ff9a4d';say('FIREBALL','#ff9a4d');const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);
+    proj.push({x:a.x+30,y:a.y-40,vx:dx/d*520,vy:dy/d*520,own:'p',col,r:14,dmg:24})}
+  checkEnd()}
+
+function cast(p){
+  const s=recognize(p);
+  if(s==='portal'||s==='spear'||s==='ward'||s==='bolt'||s==='fire'||s==='heal'){
+    castSpell(s,m,s==='portal'?gestureCenter(p):null);
+  }
+  else say(s===null?'too small…':'fizzle – needs a corner','#9a96c8');
+  const col={portal:'#c98aff',spear:'#f5f2ff',ward:'#6bd6ff',bolt:'#ffe66b',fire:'#ff9a4d',heal:'#58d68d'}[s]||'#9a96c8';
+  ghosts.push({pts:p.slice(),life:.6,col});
+  checkEnd()}
+function checkEnd(){if(E.hp<=0){E.hp=0;over='VICTORY'}else if(P.hp<=0){P.hp=0;over='DEFEATED'}}
+
+function update(dt){
+  time+=dt;if(over)return;
+  P.mana=Math.min(MAX_MANA,P.mana+MANA_REGEN*dt);
+  if(P.exhausted&&P.mana>=MAX_MANA)P.exhausted=false;
+  P.shield=Math.max(0,P.shield-dt);portal.life=Math.max(0,portal.life-dt);
+  E.attackSlow=Math.max(0,E.attackSlow-dt);E.hit=Math.max(0,E.hit-dt);
+  E.t-=dt*(E.attackSlow>0?.5:1);
+  if(E.t<=0){E.t=2.4;const a=pp(),e=ep(),dx=a.x-e.x,dy=a.y-40-e.y,d=Math.hypot(dx,dy),speed=E.attackSlow>0?125:250;
+    proj.push({x:e.x,y:e.y,vx:dx/d*speed,vy:dy/d*speed,own:'e',col:'#b86bff',r:11,dmg:12})}
+  for(const q of proj){const projectileTime=q.own==='e'&&E.attackSlow>0?dt*.5:dt;q.x+=q.vx*projectileTime;q.y+=q.vy*projectileTime;
+    if(q.own==='e'&&portal.life>0&&!portal.used){const entry=portalEntry();
+      if(Math.hypot(q.x-entry.x,q.y-entry.y)<42){const exit=portalExit(),e=ep(),dx=e.x-exit.x,dy=e.y-exit.y,d=Math.hypot(dx,dy);
+        q.x=exit.x;q.y=exit.y;q.vx=dx/d*520;q.vy=dy/d*520;q.own='p';q.col='#c98aff';portal.used=true;portal.life=0;
+        fx.push({k:'ring',x:entry.x,y:entry.y,life:.6,col:'#c98aff'});fx.push({k:'ring',x:exit.x,y:exit.y,life:.6,col:'#c98aff'})}}
+    if(q.own==='p'){const e=ep();if(Math.hypot(q.x-e.x,q.y-e.y)<46){E.hp-=q.dmg;E.hit=.3;q.dead=true;
+      if(q.spear){E.attackSlow=2;say('ENEMY ATTACK SLOWED','#79e4ff')}
+      fx.push({k:'burst',x:q.x,y:q.y,life:.5,col:q.col})}}
+    else{const a=pp();if(Math.hypot(q.x-a.x,q.y-(a.y-20))<(P.shield>0?70:30)){q.dead=true;
+      if(P.shield>0)fx.push({k:'ring',x:a.x,y:a.y-20,life:.4,col:'#6bd6ff'});else{P.hp-=q.dmg;fx.push({k:'burst',x:q.x,y:q.y,life:.5,col:q.col})}}}
+    if(q.x<-50||q.x>W+50||q.y<-50||q.y>H+50)q.dead=true}
+  proj=proj.filter(q=>!q.dead);
+  for(const f of fx)f.life-=dt;fx=fx.filter(f=>f.life>0);
+  for(const g of ghosts)g.life-=dt;ghosts=ghosts.filter(g=>g.life>0);
+  toast.life-=dt;checkEnd()}
+
+function glowPath(p,col,w,al){if(p.length<2)return;x.save();x.globalAlpha=al;x.strokeStyle=col;x.lineWidth=w;x.lineCap=x.lineJoin='round';x.shadowColor=col;x.shadowBlur=16;x.beginPath();x.moveTo(p[0].x,p[0].y);for(const q of p)x.lineTo(q.x,q.y);x.stroke();x.restore()}
+function bar(px,py,w,v,col,label){x.fillStyle='rgba(255,255,255,.12)';x.fillRect(px,py,w,12);x.fillStyle=col;x.fillRect(px,py,w*v/100,12);x.fillStyle='#e9e6ff';x.font='12px Georgia';x.fillText(label,px,py-5)}
+function drawPortals(){if(portal.life<=0)return;const entry=portalEntry(),exit=portalExit();
+  for(const p of [entry,exit]){x.save();x.globalAlpha=.7+.2*Math.sin(time*9);x.strokeStyle='#c98aff';x.lineWidth=4;x.shadowColor='#c98aff';x.shadowBlur=24;
+    x.beginPath();x.ellipse(p.x,p.y,18,38,time*1.5,0,Math.PI*2);x.stroke();
+    x.globalAlpha*=.65;x.lineWidth=2;x.beginPath();x.ellipse(p.x,p.y,9,30,-time*2,0,Math.PI*2);x.stroke();x.restore()}}
+
+function render(){
+  const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#0b0b1e');g.addColorStop(.7,'#2a1b52');g.addColorStop(1,'#3d2766');
+  x.fillStyle=g;x.fillRect(0,0,W,H);
+  for(const s of stars){x.globalAlpha=.5+.5*Math.sin(time*2+s.p);x.fillStyle='#fff';x.beginPath();x.arc(s.x*W,s.y*H,s.r,0,7);x.fill()}
+  x.globalAlpha=1;
+  x.fillStyle='#e9e2ff';x.beginPath();x.arc(W*.5,H*.16,26,0,7);x.fill();x.fillStyle='#0b0b1e';x.beginPath();x.arc(W*.5+10,H*.16-4,22,0,7);x.fill();
+  x.fillStyle='#160f33';x.beginPath();x.moveTo(0,H);x.lineTo(0,H*.72);x.quadraticCurveTo(W*.5,H*.62,W,H*.74);x.lineTo(W,H);x.fill();
+  // player
+  const a=pp();x.fillStyle='#3b2f8f';x.beginPath();x.moveTo(a.x-26,a.y+40);x.lineTo(a.x,a.y-30);x.lineTo(a.x+26,a.y+40);x.fill();
+  x.fillStyle='#f1d3b3';x.beginPath();x.arc(a.x,a.y-34,11,0,7);x.fill();
+  x.fillStyle='#2a1f70';x.beginPath();x.moveTo(a.x-18,a.y-38);x.lineTo(a.x+2,a.y-82);x.lineTo(a.x+18,a.y-38);x.fill();
+  if(P.shield>0){x.save();x.globalAlpha=.25+.15*Math.sin(time*8);x.fillStyle='#6bd6ff';x.strokeStyle='#bff0ff';x.lineWidth=3;x.shadowColor='#6bd6ff';x.shadowBlur=20;x.beginPath();x.arc(a.x,a.y-20,70,0,7);x.fill();x.globalAlpha=.9;x.stroke();x.restore()}
+  // enemy wisp
+  const e=ep(),enemyColor=E.attackSlow>0?'#79e4ff':'#8a4bd6';x.save();x.globalAlpha=.9;x.shadowColor=E.hit>0?'#fff':enemyColor;x.shadowBlur=30;x.fillStyle=E.hit>0?'#fff':enemyColor;
+  x.beginPath();x.arc(e.x,e.y-6,38,Math.PI,0);x.lineTo(e.x+38,e.y+40);for(let i=0;i<5;i++)x.lineTo(e.x+38-(i+.5)*15.2,e.y+(i%2?40:22));x.lineTo(e.x-38,e.y+40);x.fill();x.restore();
+  x.fillStyle='#0b0b1e';x.beginPath();x.arc(e.x-14,e.y-8,7,0,7);x.arc(e.x+14,e.y-8,7,0,7);x.fill();
+  x.fillStyle='#ffe66b';x.beginPath();x.arc(e.x-14,e.y-8,2.5,0,7);x.arc(e.x+14,e.y-8,2.5,0,7);x.fill();
+  if(E.attackSlow>0){x.fillStyle='#79e4ff';x.font='bold 12px Georgia';x.textAlign='center';x.fillText('SLOWED',e.x,e.y-55);x.textAlign='left'}
+  drawPortals();
+  // projectiles & fx (additive)
+  x.save();x.globalCompositeOperation='lighter';
+  for(const q of proj){
+    if(q.spear){x.save();x.translate(q.x,q.y);x.rotate(Math.atan2(q.vy,q.vx));x.fillStyle=q.col;x.shadowColor=q.col;x.shadowBlur=14;
+      x.beginPath();x.moveTo(12,0);x.lineTo(-8,-4);x.lineTo(-4,0);x.lineTo(-8,4);x.closePath();x.fill();x.restore()}
+    else{const rg=x.createRadialGradient(q.x,q.y,0,q.x,q.y,q.r*2.4);rg.addColorStop(0,'#fff');rg.addColorStop(.35,q.col);rg.addColorStop(1,'transparent');x.fillStyle=rg;x.beginPath();x.arc(q.x,q.y,q.r*2.4,0,7);x.fill()}
+  }
+  for(const f of fx){
+    if(f.k==='ring'){x.globalAlpha=f.life*1.6;x.strokeStyle=f.col;x.lineWidth=4;x.beginPath();x.arc(f.x,f.y,40+(0.6-f.life)*140,0,7);x.stroke()}
+    else if(f.k==='burst'){for(let i=0;i<12;i++){const an=i/12*6.28,d=(.5-f.life)*120;x.globalAlpha=f.life*2;x.fillStyle=f.col;x.beginPath();x.arc(f.x+Math.cos(an)*d,f.y+Math.sin(an)*d,4,0,7);x.fill()}}
+    else if(f.k==='bolt'){glowPath(f.pts,'#ffe66b',5,f.life*3);glowPath(f.pts,'#fff',2,f.life*3)}}
+  x.restore();
+  // gesture trails
+  for(const gh of ghosts)glowPath(gh.pts,gh.col,4,gh.life/.6);
+  if(drawing)glowPath(pts,'#cfc6ff',4,1);
+  // wand
+  x.save();x.translate(m.x,m.y);x.rotate(-.6);x.strokeStyle='#8a5a2b';x.lineWidth=6;x.lineCap='round';x.beginPath();x.moveTo(0,0);x.lineTo(-10,56);x.stroke();
+  x.strokeStyle='#e8d6a0';x.lineWidth=3;x.beginPath();x.moveTo(0,0);x.lineTo(-2,10);x.stroke();x.restore();
+  x.save();x.shadowColor='#fff';x.shadowBlur=drawing?28:14;x.fillStyle='#fff';x.beginPath();x.arc(m.x,m.y,drawing?6:4,0,7);x.fill();x.restore();
+  // HUD
+  bar(16,32,Math.min(220,W*.35),P.hp,'#58d68d','Apprentice');
+  bar(16,68,Math.min(220,W*.35),P.mana,'#42c9e8',`Mana ${Math.ceil(P.mana)} / ${MAX_MANA}${P.exhausted?' · recharging':''}`);
+  const w=Math.min(220,W*.35);bar(W-16-w,32,w,E.hp,'#b86bff','Shadow Wisp');
+  if(toast.life>0){x.globalAlpha=Math.min(1,toast.life);x.fillStyle=toast.col;x.font='bold 34px Georgia';x.textAlign='center';x.shadowColor=toast.col;x.shadowBlur=18;x.fillText(toast.t,W/2,H*.3);x.shadowBlur=0;x.globalAlpha=1;x.textAlign='left'}
+  if(over){x.fillStyle='rgba(5,5,20,.6)';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle=over==='VICTORY'?'#ffe66b':'#ff6b8a';x.font='bold 52px Georgia';x.fillText(over,W/2,H/2);x.fillStyle='#e9e6ff';x.font='18px Georgia';x.fillText('click to duel again',W/2,H/2+40);x.textAlign='left'}
+  else if(time<6&&!drawing){x.fillStyle='rgba(233,230,255,.7)';x.font='15px Georgia';x.textAlign='center';x.fillText('Draw vertical for fireball · diagonal to heal · snake for lightning · right for spear · circle for portals',W/2,H*.88-50);x.textAlign='left'}
+}
+let last=performance.now();
+(function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(loop)})(last);
+pollMovement();
+</script>
+</body>
+</html>

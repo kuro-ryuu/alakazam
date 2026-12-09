@@ -18,6 +18,7 @@ The repository contains four main parts:
 | `python/main.py` | Motion detection Python service; receives sensor samples through the Arduino bridge. |
 | `sketch/sketch.ino` | Arduino sketch; reads accelerometer and gyroscope samples and controls the LED matrix. |
 | `sketch/sketch.yaml` | Arduino sketch profile and library dependencies. |
+| `duel-test.html` | Browser duel; drawn portals appear at the circle’s center, and arrows cast the ice spear. |
 | `app.yaml` | Metadata for the Arduino app. |
 | `index.html` | Standalone browser-based night mage scene. |
 | `test_vosk.py` | Microphone speech-recognition test using Vosk. |
@@ -46,14 +47,13 @@ The feature thresholds and one-second window are starting values, not a trained 
 
 ### LED matrix designs
 
-The lunge and diagonal designs use `104`-element arrays in `sketch/sketch.ino`, representing an 8-row by 13-column matrix. Pixel values range from `0` (off) to `7` (full brightness). Circle is drawn as a sequence of animation frames.
+The diagonal design uses a `104`-element array in `sketch/sketch.ino`, representing an 8-row by 13-column matrix. Pixel values range from `0` (off) to `7` (full brightness). Lunge and circle are drawn as sequences of animation frames.
 
 The matrices to customize are:
 
-- `lunge_design`
 - `diagonal_design`
 
-When a gesture is detected, `movement_detected()` selects the matching display. Lunge and diagonal show their designs; circle plays a short LED-matrix animation in which an incoming attack enters one portal and exits a second portal above the enemy, redirecting the attack back toward them. The animation does not block sensor updates. The display is cleared after `SHOW_TIME`, currently 3000 milliseconds.
+When a gesture is detected, `movement_detected()` selects the matching display. Lunge animates two portals and a spear flying through them toward the enemy; circle animates an incoming attack entering one portal and exiting a second above the enemy, redirecting it back; diagonal displays a healing cross. These animations do not block sensor updates. The display is cleared after `SHOW_TIME`, currently 3000 milliseconds. In the duel page, vertical strokes cast fireballs, diagonal strokes heal up to 25 health for 20 mana, and snake-like strokes cast lightning. Diagonal movement also heals. A drawn circle opens its portal at the center of the stroke; a rightward stroke or arrow casts the ice spear directly without opening portals, and a hit slows the enemy's attacks for two seconds.
 
 ## Arduino Setup
 
