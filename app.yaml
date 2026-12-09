@@ -1,6 +1,7 @@
 name: Movement Template
-description: "Workshop template: the Motion detection brick recognises Modulino Movement gestures (updown, wave, snake) and the sketch shows your own design on the LED matrix for each one."
-ports: []
+description: "Modulino Movement recognizes updown, wave, and snake gestures, displays them on the LED matrix, and casts Fireball, Ward, and Lightning in the Wand Duel game."
+ports:
+  - 8000
 bricks:
 - arduino:motion_detection:
     model: updown-wave-motion-detection

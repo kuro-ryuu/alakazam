@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Wand Duel</title>
-<meta name="claude:search" content="A mouse-driven magic duel game mockup. Hold the button and draw a shape with your wand: a circle casts a defensive Ward, a zigzag casts Lightning, and a sharp corner like a V or caret casts a Fireball. Night-sky wizard scene with a ghostly enemy wisp, health bars and glowing spell effects.">
+<meta name="claude:search" content="A Modulino Movement-controlled magic duel. Updown casts Fireball, Wave casts Ward, and Snake casts Lightning. Mouse-drawn gestures are also supported. Night-sky wizard scene with a ghostly enemy wisp, health bars and glowing spell effects.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{--bg:#0b0b1e;--ink:#e9e6ff;--dim:#9a96c8;--chip:rgba(20,18,50,.75);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -13,14 +13,16 @@ canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}
 .chip{background:var(--chip);border:1px solid #4b4690;border-radius:10px;padding:6px 10px;font-size:13px;backdrop-filter:blur(4px)}
 .chip b{font-size:16px;margin-right:4px}.o b{color:#ff9a4d}.l b{color:#ffe66b}.d b{color:#6bd6ff}
 .chip small{color:var(--dim);display:block;font-size:11px}
+#movement-status{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:6px 10px;border:1px solid #4b4690;border-radius:10px;background:var(--chip);color:var(--dim);font:12px Georgia,serif;white-space:nowrap;pointer-events:none}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="movement-status" role="status" aria-live="polite">Connecting to Modulino…</div>
 <div id="legend">
-  <div class="chip d"><b>◯ Circle</b>Ward<small>defense · blocks 4s</small></div>
-  <div class="chip l"><b>⚡ Zigzag</b>Lightning<small>offense · instant</small></div>
-  <div class="chip o"><b>∧ Corner</b>Fireball<small>offense · heavy hit</small></div>
+  <div class="chip o"><b>↕ Updown</b>Fireball<small>offense · heavy hit</small></div>
+  <div class="chip d"><b>〰 Wave</b>Ward<small>defense · blocks 4s</small></div>
+  <div class="chip l"><b>ϟ Snake</b>Lightning<small>offense · instant</small></div>
 </div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -34,6 +36,35 @@ function reset(){P={hp:100,shield:0};E={hp:100,t:2,hit:0};proj=[];fx=[];over=nul
 reset();
 const pp=()=>({x:W*.13,y:H*.62}), ep=()=>({x:W*.84,y:H*.45+Math.sin(time*1.5)*14});
 const say=(t,col)=>toast={t,life:1.4,col};
+const movementSpells={updown:'fire',wave:'ward',snake:'bolt'};
+const movementStatus=document.getElementById('movement-status');
+let movementCursor=0,movementConnected=null;
+function setMovementStatus(connected){
+  if(movementConnected===connected)return;
+  movementConnected=connected;
+  movementStatus.textContent=connected?'Modulino connected':'Movement connection unavailable';
+  movementStatus.style.color=connected?'#6bd6ff':'#ff9a4d';
+}
+async function pollMovement(){
+  try{
+    const response=await fetch(`/movement?after=${movementCursor}`,{cache:'no-store'});
+    if(!response.ok&&response.status!==204)throw new Error(`Movement endpoint returned ${response.status}`);
+    setMovementStatus(true);
+    if(response.status===200){
+      const event=await response.json();
+      if(Number.isSafeInteger(event.id)&&event.id>movementCursor){
+        movementCursor=event.id;
+        const spell=movementSpells[event.movement];
+        if(spell)castSpell(spell);
+      }
+    }
+    setTimeout(pollMovement,120);
+  }catch(error){
+    console.error('Unable to receive Modulino movement:',error);
+    setMovementStatus(false);
+    setTimeout(pollMovement,1000);
+  }
+}
 
 function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);m=pos(e);if(over){reset();return}drawing=true;pts=[{...m}]});
@@ -60,16 +91,23 @@ function recognize(p){
   if(ratio<.85)return'fire';
   return'fizzle'}
 
-function cast(p){
-  const s=recognize(p),a=pp(),e=ep();
+function castSpell(s,origin={x:pp().x,y:pp().y-60}){
+  if(over)return;
+  const a=pp(),e=ep();
   let col='#bbb';
   if(s==='ward'){P.shield=4;col='#6bd6ff';say('WARD','#6bd6ff');fx.push({k:'ring',x:a.x,y:a.y,life:.6,col})}
   else if(s==='bolt'){E.hp-=16;E.hit=.3;col='#ffe66b';say('LIGHTNING','#ffe66b');
-    const b=[{x:m.x,y:m.y}],n=9;for(let i=1;i<=n;i++)b.push({x:m.x+(e.x-m.x)*i/n+(i<n?(Math.random()-.5)*60:0),y:m.y+(e.y-m.y)*i/n+(i<n?(Math.random()-.5)*60:0)});
+    const b=[{x:origin.x,y:origin.y}],n=9;for(let i=1;i<=n;i++)b.push({x:origin.x+(e.x-origin.x)*i/n+(i<n?(Math.random()-.5)*60:0),y:origin.y+(e.y-origin.y)*i/n+(i<n?(Math.random()-.5)*60:0)});
     fx.push({k:'bolt',pts:b,life:.3});fx.push({k:'burst',x:e.x,y:e.y,life:.4,col})}
   else if(s==='fire'){col='#ff9a4d';say('FIREBALL','#ff9a4d');const dx=e.x-a.x,dy=e.y-a.y,d=Math.hypot(dx,dy);
     proj.push({x:a.x+30,y:a.y-40,vx:dx/d*520,vy:dy/d*520,own:'p',col,r:14,dmg:24})}
+  checkEnd()}
+
+function cast(p){
+  const s=recognize(p);
+  if(s==='ward'||s==='bolt'||s==='fire')castSpell(s,m);
   else say(s===null?'too small…':'fizzle – needs a corner','#9a96c8');
+  const col={ward:'#6bd6ff',bolt:'#ffe66b',fire:'#ff9a4d'}[s]||'#9a96c8';
   ghosts.push({pts:p.slice(),life:.6,col});
   checkEnd()}
 function checkEnd(){if(E.hp<=0){E.hp=0;over='VICTORY'}else if(P.hp<=0){P.hp=0;over='DEFEATED'}}
@@ -130,10 +168,11 @@ function render(){
   const w=Math.min(220,W*.35);bar(W-16-w,32,w,E.hp,'#b86bff','Shadow Wisp');
   if(toast.life>0){x.globalAlpha=Math.min(1,toast.life);x.fillStyle=toast.col;x.font='bold 34px Georgia';x.textAlign='center';x.shadowColor=toast.col;x.shadowBlur=18;x.fillText(toast.t,W/2,H*.3);x.shadowBlur=0;x.globalAlpha=1;x.textAlign='left'}
   if(over){x.fillStyle='rgba(5,5,20,.6)';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle=over==='VICTORY'?'#ffe66b':'#ff6b8a';x.font='bold 52px Georgia';x.fillText(over,W/2,H/2);x.fillStyle='#e9e6ff';x.font='18px Georgia';x.fillText('click to duel again',W/2,H/2+40);x.textAlign='left'}
-  else if(time<6&&!drawing){x.fillStyle='rgba(233,230,255,.7)';x.font='15px Georgia';x.textAlign='center';x.fillText('Hold the mouse button and draw a shape in the air',W/2,H*.88-50);x.textAlign='left'}
+  else if(time<6&&!drawing){x.fillStyle='rgba(233,230,255,.7)';x.font='15px Georgia';x.textAlign='center';x.fillText('Move the Modulino to cast · draw a shape with the mouse as an alternative',W/2,H*.88-50);x.textAlign='left'}
 }
 let last=performance.now();
 (function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;update(dt);render();requestAnimationFrame(loop)})(last);
+pollMovement();
 </script>
 </body>
 </html>
