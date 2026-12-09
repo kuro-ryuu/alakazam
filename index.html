@@ -114,11 +114,13 @@
       const bodyGroundY = groundY + 44;
 
       // Staff and its small square aura.
-      pixel(centerX + 12, groundY - 43, 1, 5, '#ffe7a1');
-      pixel(centerX + 11, groundY - 42, 3, 3, '#ffd46d');
-      pixel(centerX + 12, groundY - 41, 1, 1, '#fff6cf');
-      pixel(centerX + 12, groundY - 38, 2, 34, '#79533e');
-      pixel(centerX + 11, groundY - 4, 4, 2, '#503b38');
+      for (let step = 0; step <= 20; step++) {
+        pixel(centerX + 10 + Math.floor(step * 1.5), groundY - 4 - step * 2, 2, 2, '#79533e');
+      }
+      pixel(centerX + 39, groundY - 44, 1, 5, '#ffe7a1');
+      pixel(centerX + 38, groundY - 43, 3, 3, '#ffd46d');
+      pixel(centerX + 39, groundY - 42, 1, 1, '#fff6cf');
+      pixel(centerX + 9, groundY - 4, 4, 2, '#503b38');
 
       // Pointed hat, brim, face, and robe.
       pixel(centerX - 3, bodyGroundY - 109, 7, 3, '#46366f');
@@ -134,7 +136,11 @@
       pixel(centerX - 8, bodyGroundY - 79, 17, 3, '#51417c');
       pixel(centerX - 10, bodyGroundY - 76, 21, 19, '#49396f');
       pixel(centerX - 13, bodyGroundY - 71, 4, 13, '#d6a777');
-      pixel(centerX + 9, bodyGroundY - 71, 4, 13, '#d6a777');
+      pixel(centerX + 9, bodyGroundY - 71, 4, 5, '#d6a777');
+      pixel(centerX + 12, bodyGroundY - 67, 4, 5, '#d6a777');
+      pixel(centerX + 15, bodyGroundY - 63, 4, 5, '#d6a777');
+      pixel(centerX + 18, bodyGroundY - 62, 4, 5, '#d6a777');
+      
       pixel(centerX - 12, bodyGroundY - 57, 25, 4, '#31284f');
       pixel(centerX - 10, bodyGroundY - 53, 21, 5, '#3d315f');
       pixel(centerX - 6, bodyGroundY - 48, 13, 2, '#d0ad67');
