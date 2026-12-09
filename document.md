@@ -6,7 +6,7 @@ Alakazam is a workshop-style interactive project that combines motion recognitio
 
 The repository contains four main parts:
 
-- **Movement recognition app**: samples data from a Modulino Movement sensor and identifies `updown`, `wave`, and `snake` gestures.
+- **Movement recognition app**: samples accelerometer and gyroscope data from a Modulino Movement sensor and identifies `lunge`, `circle`, and `diagonal` gestures.
 - **LED matrix display**: shows a gesture-specific 8-by-13 design after movement recognition.
 - **Night mage scene**: a standalone, pixel-art browser scene rendered with HTML Canvas.
 - **Speech recognition test**: a small Vosk microphone demo that transcribes English speech.
@@ -16,9 +16,9 @@ The repository contains four main parts:
 | Path | Purpose |
 | --- | --- |
 | `python/main.py` | Motion detection Python service; receives sensor samples through the Arduino bridge. |
-| `sketch/sketch.ino` | Arduino sketch; reads accelerometer samples and controls the LED matrix. |
+| `sketch/sketch.ino` | Arduino sketch; reads accelerometer and gyroscope samples and controls the LED matrix. |
 | `sketch/sketch.yaml` | Arduino sketch profile and library dependencies. |
-| `app.yaml` | Metadata for the Arduino app and motion-detection brick. |
+| `app.yaml` | Metadata for the Arduino app. |
 | `index.html` | Standalone browser-based night mage scene. |
 | `test_vosk.py` | Microphone speech-recognition test using Vosk. |
 | `vosk-model-small-en-us-0.15/` | Bundled offline English Vosk speech model. |
@@ -26,22 +26,23 @@ The repository contains four main parts:
 
 ## Movement Recognition
 
-The movement application uses the Arduino app framework and the Motion Detection brick.
+The movement application uses a small custom Python classifier instead of the pretrained Motion Detection brick.
 
 ### Data flow
 
-1. `ModulinoMovement.update()` detects new accelerometer data.
-2. The sketch sends X, Y, and Z values to Python with `Bridge.notify()`.
-3. `record_sensor_movement()` converts values from g to m/s^2.
-4. The Python service accumulates samples in the Motion Detection brick.
-5. When a gesture is recognized, Python sends `updown`, `wave`, or `snake` back to the sketch.
-6. The sketch draws the corresponding design on the LED matrix for three seconds.
+1. `ModulinoMovement.update()` reads accelerometer and gyroscope data.
+2. The sketch sends acceleration on X/Y/Z and rotation rates around X/Y/Z to Python with `Bridge.notify()`.
+3. `MotionClassifier` removes the slowly changing gravity component, then checks a rolling one-second window for each custom gesture.
+4. When a gesture is recognized, Python sends `lunge`, `circle`, or `diagonal` back to the sketch.
+5. The sketch draws the corresponding design on the LED matrix for three seconds.
 
-The sketch also names the model's expected classes in `app.yaml`:
+The custom recognizer uses simple motion signatures:
 
-- `updown`
-- `wave`
-- `snake`
+- **Lunge**: acceleration mainly along X, with a backward peak followed by a forward peak. The classifier assumes positive X is forward; change `X_FORWARD_SIGN` if the sensor is mounted oppositely.
+- **Circle**: a complete, coherent turn across X and Y, or across the corresponding gyro axes. Partial arcs are not circles.
+- **Diagonal**: acceleration on both X and Y with a shared direction pattern. Positive and negative diagonals map to the same gesture.
+
+The feature thresholds and one-second window are starting values, not a trained model. Sensor placement, movement speed, and strength affect detection; tune the constants in `python/motion_classifier.py` against real samples.
 
 ### LED matrix designs
 
@@ -49,9 +50,9 @@ Each gesture has a `104`-element array in `sketch/sketch.ino`, which represents 
 
 The matrices to customize are:
 
-- `updown_design`
-- `wave_design`
-- `snake_design`
+- `lunge_design`
+- `circle_design`
+- `diagonal_design`
 
 When a gesture is detected, `movement_detected()` selects the matching array and calls `matrix.draw()`. The image is cleared after `SHOW_TIME`, currently 3000 milliseconds.
 
@@ -80,7 +81,7 @@ The sketch sends samples every 16 milliseconds, targeting a 62.5 Hz update rate.
 The movement application uses these Python imports:
 
 - `arduino.app_utils`
-- `arduino.app_bricks.motion_detection`
+- `motion_classifier` (project-local custom gesture classifier)
 
 These packages are provided by the Arduino app runtime and are not declared in `requirements.txt`, which is intended for the separate Vosk speech demo.
 
@@ -135,8 +136,8 @@ Microphone access and `PyAudio` installation may require operating-system-specif
 
 ## Development Notes
 
-- Motion detection confidence is currently set to `0.7`.
-- Sensor readings are converted from g to m/s^2 before model input.
+- Accelerometer readings arrive in g and are converted to m/s^2 for motion features; gyroscope readings are angular rates in degrees per second.
+- The accelerometer's Z axis is acceleration (and includes gravity); rotation around Z is the gyroscope's yaw reading.
 - The LED matrix designs are placeholders and can be replaced with custom 8-by-13 patterns.
 - The browser scene is independent from the Arduino movement app.
 - The speech test is a separate experiment and does not currently connect to the Arduino bridge or browser page.
@@ -144,7 +145,7 @@ Microphone access and `PyAudio` installation may require operating-system-specif
 ## Troubleshooting
 
 - **No movement detected:** verify that the sensor is connected and that `ModulinoMovement.update()` receives changes.
-- **No LED image:** confirm that the gesture name matches `updown`, `wave`, or `snake` exactly.
+- **No LED image:** confirm that the gesture name matches `lunge`, `circle`, or `diagonal` exactly.
 - **Python import errors:** run the movement app in the Arduino app runtime; run the speech test with a normal Python environment.
 - **No microphone input:** select the correct default input device and grant microphone permissions.
 - **Model not found:** keep `vosk-model-small-en-us-0.15` at the repository root.

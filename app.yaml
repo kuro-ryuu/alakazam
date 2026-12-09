@@ -1,7 +1,4 @@
 name: Movement Template
-description: "Workshop template: the Motion detection brick recognises Modulino Movement gestures (updown, wave, snake) and the sketch shows your own design on the LED matrix for each one."
+description: "Recognizes custom lunge, circle, and diagonal gestures from Modulino Movement sensor data and displays a design for each one."
 ports: []
-bricks:
-- arduino:motion_detection:
-    model: updown-wave-motion-detection
 icon: 🪄

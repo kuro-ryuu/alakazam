@@ -8,7 +8,7 @@ Arduino_LED_Matrix matrix;
 // Your designs for the 8x13 LED matrix: 8 rows of 13 pixels each.
 // Each number is the brightness of one pixel: 0 = off ... 7 = full brightness.
 // TODO: draw your own picture for each movement!
-uint8_t updown_design[104] = {
+uint8_t lunge_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -19,7 +19,7 @@ uint8_t updown_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-uint8_t wave_design[104] = {
+uint8_t circle_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -30,7 +30,7 @@ uint8_t wave_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-uint8_t snake_design[104] = {
+uint8_t diagonal_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -47,12 +47,12 @@ bool showing = false;
 
 // Called by Python with the name of the detected movement
 void movement_detected(String name) {
-  if (name == "updown") {
-    matrix.draw(updown_design);
-  } else if (name == "wave") {
-    matrix.draw(wave_design);
-  } else if (name == "snake") {
-    matrix.draw(snake_design);
+  if (name == "lunge") {
+    matrix.draw(lunge_design);
+  } else if (name == "circle") {
+    matrix.draw(circle_design);
+  } else if (name == "diagonal") {
+    matrix.draw(diagonal_design);
   }
   shownAt = millis();
   showing = true;
@@ -71,9 +71,13 @@ void setup() {
 }
 
 void loop() {
-  // Send an accelerometer sample to Python every 16 ms (62.5 Hz, what the model expects)
+  // Send accelerometer and gyroscope samples to Python at about 62.5 Hz.
   if (movement.update()) {
-    Bridge.notify("record_sensor_movement", movement.getX(), movement.getY(), movement.getZ());
+    Bridge.notify(
+      "record_sensor_movement",
+      movement.getX(), movement.getY(), movement.getZ(),
+      movement.getRoll(), movement.getPitch(), movement.getYaw()
+    );
   }
 
   // Turn the design off after a few seconds
