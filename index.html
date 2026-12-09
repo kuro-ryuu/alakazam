@@ -111,6 +111,8 @@
     }
 
     function drawMage(centerX, groundY) {
+      const bodyGroundY = groundY + 44;
+
       // Staff and its small square aura.
       pixel(centerX + 12, groundY - 43, 1, 5, '#ffe7a1');
       pixel(centerX + 11, groundY - 42, 3, 3, '#ffd46d');
@@ -119,23 +121,23 @@
       pixel(centerX + 11, groundY - 4, 4, 2, '#503b38');
 
       // Pointed hat, brim, face, and robe.
-      pixel(centerX - 3, groundY - 109, 7, 3, '#46366f');
-      pixel(centerX - 6, groundY - 106, 13, 3, '#514080');
-      pixel(centerX - 9, groundY - 103, 19, 3, '#352b59');
-      pixel(centerX - 12, groundY - 100, 25, 3, '#292344');
-      pixel(centerX - 11, groundY - 97, 23, 2, '#403263');
-      pixel(centerX - 9, groundY - 95, 19, 2, '#d4b76c');
-      pixel(centerX - 7, groundY - 93, 15, 10, '#d6a777');
-      pixel(centerX - 4, groundY - 90, 2, 2, '#332d40');
-      pixel(centerX + 3, groundY - 90, 2, 2, '#332d40');
-      pixel(centerX - 7, groundY - 83, 15, 4, '#3c315f');
-      pixel(centerX - 8, groundY - 79, 17, 3, '#51417c');
-      pixel(centerX - 10, groundY - 76, 21, 19, '#49396f');
-      pixel(centerX - 13, groundY - 71, 4, 13, '#d6a777');
-      pixel(centerX + 9, groundY - 71, 4, 13, '#d6a777');
-      pixel(centerX - 12, groundY - 57, 25, 4, '#31284f');
-      pixel(centerX - 10, groundY - 53, 21, 5, '#3d315f');
-      pixel(centerX - 6, groundY - 48, 13, 2, '#d0ad67');
+      pixel(centerX - 3, bodyGroundY - 109, 7, 3, '#46366f');
+      pixel(centerX - 6, bodyGroundY - 106, 13, 3, '#514080');
+      pixel(centerX - 9, bodyGroundY - 103, 19, 3, '#352b59');
+      pixel(centerX - 12, bodyGroundY - 100, 25, 3, '#292344');
+      pixel(centerX - 11, bodyGroundY - 97, 23, 2, '#403263');
+      pixel(centerX - 9, bodyGroundY - 95, 19, 2, '#d4b76c');
+      pixel(centerX - 7, bodyGroundY - 93, 15, 10, '#d6a777');
+      pixel(centerX - 4, bodyGroundY - 90, 2, 2, '#332d40');
+      pixel(centerX + 3, bodyGroundY - 90, 2, 2, '#332d40');
+      pixel(centerX - 7, bodyGroundY - 83, 15, 4, '#3c315f');
+      pixel(centerX - 8, bodyGroundY - 79, 17, 3, '#51417c');
+      pixel(centerX - 10, bodyGroundY - 76, 21, 19, '#49396f');
+      pixel(centerX - 13, bodyGroundY - 71, 4, 13, '#d6a777');
+      pixel(centerX + 9, bodyGroundY - 71, 4, 13, '#d6a777');
+      pixel(centerX - 12, bodyGroundY - 57, 25, 4, '#31284f');
+      pixel(centerX - 10, bodyGroundY - 53, 21, 5, '#3d315f');
+      pixel(centerX - 6, bodyGroundY - 48, 13, 2, '#d0ad67');
 
       // Shoe pixels end at groundY; the ground line begins on that row.
       pixel(centerX - 9, groundY - 3, 7, 3, '#29283c');
