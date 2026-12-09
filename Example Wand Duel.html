@@ -20,9 +20,9 @@ canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}
 <canvas id="c"></canvas>
 <div id="movement-status" role="status" aria-live="polite">Connecting to Modulino…</div>
 <div id="legend">
-  <div class="chip o"><b>↕ Updown</b>Fireball<small>offense · heavy hit</small></div>
-  <div class="chip d"><b>〰 Wave</b>Ward<small>defense · blocks 4s</small></div>
-  <div class="chip l"><b>ϟ Snake</b>Lightning<small>offense · instant</small></div>
+  <div class="chip o"><b>↕ Updown</b>Fireball<small>offense · heavy hit · 30 mana</small></div>
+  <div class="chip d"><b>〰 Wave</b>Ward<small>defense · blocks 4s · 20 mana</small></div>
+  <div class="chip l"><b>ϟ Snake</b>Lightning<small>offense · instant · 15 mana</small></div>
 </div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -32,7 +32,8 @@ addEventListener('resize',rs);rs();
 const stars=Array.from({length:80},()=>({x:Math.random(),y:Math.random()*.7,r:Math.random()*1.5+.3,p:Math.random()*6}));
 let m={x:W/2,y:H/2},drawing=false,pts=[],ghosts=[],proj=[],fx=[];
 let P,E,toast={t:'',life:0,col:'#fff'},over=null,time=0;
-function reset(){P={hp:100,shield:0};E={hp:100,t:2,hit:0};proj=[];fx=[];over=null}
+const MAX_MANA=100,MANA_REGEN=12,SPELL_MANA_COST={fire:30,ward:20,bolt:15};
+function reset(){P={hp:100,shield:0,mana:MAX_MANA,exhausted:false};E={hp:100,t:2,hit:0};proj=[];fx=[];over=null}
 reset();
 const pp=()=>({x:W*.13,y:H*.62}), ep=()=>({x:W*.84,y:H*.45+Math.sin(time*1.5)*14});
 const say=(t,col)=>toast={t,life:1.4,col};
@@ -93,6 +94,11 @@ function recognize(p){
 
 function castSpell(s,origin={x:pp().x,y:pp().y-60}){
   if(over)return;
+  if(P.exhausted){say('MANA DEPLETED · WAIT FOR FULL','#6bd6ff');return}
+  const cost=SPELL_MANA_COST[s];
+  if(P.mana<cost){say('NOT ENOUGH MANA','#6bd6ff');return}
+  P.mana-=cost;
+  if(P.mana<=0){P.mana=0;P.exhausted=true}
   const a=pp(),e=ep();
   let col='#bbb';
   if(s==='ward'){P.shield=4;col='#6bd6ff';say('WARD','#6bd6ff');fx.push({k:'ring',x:a.x,y:a.y,life:.6,col})}
@@ -114,6 +120,8 @@ function checkEnd(){if(E.hp<=0){E.hp=0;over='VICTORY'}else if(P.hp<=0){P.hp=0;ov
 
 function update(dt){
   time+=dt;if(over)return;
+  P.mana=Math.min(MAX_MANA,P.mana+MANA_REGEN*dt);
+  if(P.exhausted&&P.mana>=MAX_MANA)P.exhausted=false;
   P.shield=Math.max(0,P.shield-dt);E.hit=Math.max(0,E.hit-dt);
   E.t-=dt;
   if(E.t<=0){E.t=2.4;const a=pp(),e=ep(),dx=a.x-e.x,dy=a.y-40-e.y,d=Math.hypot(dx,dy);
@@ -165,6 +173,7 @@ function render(){
   x.save();x.shadowColor='#fff';x.shadowBlur=drawing?28:14;x.fillStyle='#fff';x.beginPath();x.arc(m.x,m.y,drawing?6:4,0,7);x.fill();x.restore();
   // HUD
   bar(16,32,Math.min(220,W*.35),P.hp,'#58d68d','Apprentice');
+  bar(16,68,Math.min(220,W*.35),P.mana,'#42c9e8',`Mana ${Math.ceil(P.mana)} / ${MAX_MANA}${P.exhausted?' · recharging':''}`);
   const w=Math.min(220,W*.35);bar(W-16-w,32,w,E.hp,'#b86bff','Shadow Wisp');
   if(toast.life>0){x.globalAlpha=Math.min(1,toast.life);x.fillStyle=toast.col;x.font='bold 34px Georgia';x.textAlign='center';x.shadowColor=toast.col;x.shadowBlur=18;x.fillText(toast.t,W/2,H*.3);x.shadowBlur=0;x.globalAlpha=1;x.textAlign='left'}
   if(over){x.fillStyle='rgba(5,5,20,.6)';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle=over==='VICTORY'?'#ffe66b':'#ff6b8a';x.font='bold 52px Georgia';x.fillText(over,W/2,H/2);x.fillStyle='#e9e6ff';x.font='18px Georgia';x.fillText('click to duel again',W/2,H/2+40);x.textAlign='left'}
