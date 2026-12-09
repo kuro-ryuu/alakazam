@@ -30,7 +30,7 @@ canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}
 <div id="legend">
   <div class="chip o"><b>↕ Updown</b>Fireball<small>offense · heavy hit · 30 mana</small></div>
   <div class="chip d"><b>〰 Wave</b>Ward<small>defense · 20 mana · each cast cycles: ❄ slow → 🔥 burn → ⚡ stun</small></div>
-  <div class="chip l"><b>ϟ Snake</b>Lightning<small>offense · instant · 15 mana</small></div>
+  <div class="chip l"><b>ϟ Snake</b>Lightning<small>offense · instant · 15 mana · zigzag</small></div>
 </div>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d');
@@ -124,12 +124,10 @@ function recognize(p){
   const chord=Math.hypot(p[p.length-1].x-p[0].x,p[p.length-1].y-p[0].y),ratio=chord/L;
   const r=resample(p,32);let turn=0;
   for(let i=2;i<r.length;i++){const ax=r[i-1].x-r[i-2].x,ay=r[i-1].y-r[i-2].y,bx=r[i].x-r[i-1].x,by=r[i].y-r[i-1].y;turn+=Math.atan2(ax*by-ay*bx,ax*bx+ay*by)}
-  const sk=k=>{let n=0,d=0,ex=p[0][k];for(const q of p){const v=q[k];if(d===0){if(v>ex+22){d=1;ex=v}else if(v<ex-22){d=-1;ex=v}}else if(d===1){if(v>ex)ex=v;else if(ex-v>22){n++;d=-1;ex=v}}else if(d===-1){if(v<ex)ex=v;else if(v-ex>22){n++;d=1;ex=v}}}return n};let rev=Math.max(sk('x'),sk('y')),dir=0,ext=p[0].x;
-  for(const q of p){if(dir>=0&&q.x>ext)ext=q.x;if(dir<=0&&q.x<ext)ext=q.x;
-    if(dir>=0&&ext-q.x>28){dir=-1;ext=q.x}
-    else if(dir<=0&&q.x-ext>28){dir=1;ext=q.x}}
+  const reversalThreshold=Math.max(8,Math.min(W,H)*.015);
+  const sk=k=>{let n=0,d=0,ex=p[0][k];for(const q of p){const v=q[k];if(d===0){if(v>ex+reversalThreshold){d=1;ex=v}else if(v<ex-reversalThreshold){d=-1;ex=v}}else if(d===1){if(v>ex)ex=v;else if(ex-v>reversalThreshold){n++;d=-1;ex=v}}else if(d===-1){if(v<ex)ex=v;else if(v-ex>reversalThreshold){n++;d=1;ex=v}}}return n};const rev=Math.max(sk('x'),sk('y'));
   if(Math.abs(turn)>4.7&&ratio<.4)return'ward';
-  if(rev>=3)return'bolt';
+  if(rev>=2)return'bolt';
   if(ratio<.85)return'fire';
   return'fizzle'}
 
