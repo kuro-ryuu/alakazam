@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Night Mage — Scene</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      background: #10111b;
+      color: #d8d9e8;
+    }
+
+    * { box-sizing: border-box; }
+
+    main {
+      display: grid;
+      gap: 14px;
+    }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-content: center;
+      gap: 14px;
+      padding: 20px 16px;
+    }
+
+    canvas {
+      display: block;
+      width: min(960px, calc(100vw - 32px));
+      height: auto;
+      aspect-ratio: 16 / 9;
+      border: 1px solid #343649;
+      background: #11182d;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .log {
+      width: min(960px, calc(100vw - 32px));
+      min-height: 54px;
+      padding: 10px 12px;
+      border: 1px solid #343649;
+      background: #171925;
+      color: #85899e;
+      font-size: 12px;
+    }
+
+    .log-label { color: #b9bdd1; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="scene" width="320" height="180" aria-label="A mage stands beneath the moon on a quiet night"></canvas>
+    <section class="log" aria-label="Game log"><span class="log-label">Log</span></section>
+  </main>
+
+  <script>
+    const VW = 320;
+    const VH = 180;
+    const GROUND_Y = 148;
+    const PLAYER_X = 44;
+
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    const FRAME_INTERVAL = 1000 / 60;
+
+    function pixel(x, y, width, height, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(x, y, width, height);
+    }
+
+    function drawScene() {
+      pixel(0, 0, VW, VH, '#11182d');
+
+      // A few broad bands give the night sky depth without soft pixels.
+      pixel(0, 104, VW, 44, '#172039');
+      pixel(0, GROUND_Y + 1, VW, VH - GROUND_Y - 1, '#30243a');
+
+      const stars = [
+        [17, 20], [38, 43], [65, 17], [83, 62], [108, 31], [128, 13],
+        [151, 48], [171, 24], [193, 68], [218, 17], [240, 47], [259, 13],
+        [300, 59], [278, 78], [25, 89], [119, 82], [225, 91], [308, 29]
+      ];
+      for (const [x, y] of stars) pixel(x, y, 1, 1, '#d7d7ef');
+      pixel(54, 75, 2, 1, '#8994bd');
+      pixel(183, 13, 2, 1, '#8994bd');
+      pixel(264, 64, 2, 1, '#8994bd');
+
+      // Stepped rectangles keep the moon crisp at every display size.
+      pixel(279, 18, 11, 1, '#f5e8bd');
+      pixel(276, 19, 17, 2, '#f5e8bd');
+      pixel(274, 21, 21, 10, '#f5e8bd');
+      pixel(276, 31, 17, 2, '#f5e8bd');
+      pixel(279, 33, 11, 1, '#f5e8bd');
+      pixel(279, 21, 3, 2, '#fff4d5');
+      pixel(281, 26, 3, 2, '#d8c995');
+
+      // Dirt flecks and the one-pixel ground surface at GROUND_Y.
+      for (let x = 5; x < VW; x += 17) {
+        pixel(x, 155 + (x % 3), 2, 1, '#49344a');
+        pixel(x + 7, 169 + (x % 2), 1, 1, '#604052');
+      }
+      pixel(0, GROUND_Y, VW, 1, '#a18a69');
+      pixel(0, GROUND_Y + 1, VW, 1, '#79654f');
+
+      drawMage(PLAYER_X, GROUND_Y);
+    }
+
+    function drawMage(centerX, groundY) {
+      // Staff and its small square aura.
+      pixel(centerX + 12, groundY - 43, 1, 5, '#ffe7a1');
+      pixel(centerX + 11, groundY - 42, 3, 3, '#ffd46d');
+      pixel(centerX + 12, groundY - 41, 1, 1, '#fff6cf');
+      pixel(centerX + 12, groundY - 38, 2, 34, '#79533e');
+      pixel(centerX + 11, groundY - 4, 4, 2, '#503b38');
+
+      // Pointed hat, brim, face, and robe.
+      pixel(centerX - 3, groundY - 109, 7, 3, '#46366f');
+      pixel(centerX - 6, groundY - 106, 13, 3, '#514080');
+      pixel(centerX - 9, groundY - 103, 19, 3, '#352b59');
+      pixel(centerX - 12, groundY - 100, 25, 3, '#292344');
+      pixel(centerX - 11, groundY - 97, 23, 2, '#403263');
+      pixel(centerX - 9, groundY - 95, 19, 2, '#d4b76c');
+      pixel(centerX - 7, groundY - 93, 15, 10, '#d6a777');
+      pixel(centerX - 4, groundY - 90, 2, 2, '#332d40');
+      pixel(centerX + 3, groundY - 90, 2, 2, '#332d40');
+      pixel(centerX - 7, groundY - 83, 15, 4, '#3c315f');
+      pixel(centerX - 8, groundY - 79, 17, 3, '#51417c');
+      pixel(centerX - 10, groundY - 76, 21, 19, '#49396f');
+      pixel(centerX - 13, groundY - 71, 4, 13, '#d6a777');
+      pixel(centerX + 9, groundY - 71, 4, 13, '#d6a777');
+      pixel(centerX - 12, groundY - 57, 25, 4, '#31284f');
+      pixel(centerX - 10, groundY - 53, 21, 5, '#3d315f');
+      pixel(centerX - 6, groundY - 48, 13, 2, '#d0ad67');
+
+      // Shoe pixels end at groundY; the ground line begins on that row.
+      pixel(centerX - 9, groundY - 3, 7, 3, '#29283c');
+      pixel(centerX + 2, groundY - 3, 7, 3, '#29283c');
+    }
+
+    drawScene();
+
+    let lastFrameTime = 0;
+    function frame(timestamp) {
+      if (timestamp - lastFrameTime >= FRAME_INTERVAL - 1) {
+        drawScene();
+        lastFrameTime = timestamp;
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+</html>
