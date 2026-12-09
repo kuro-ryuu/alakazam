@@ -36,6 +36,9 @@ The movement application uses the Arduino app framework and the Motion Detection
 4. The Python service accumulates samples in the Motion Detection brick.
 5. When a gesture is recognized, Python sends `updown`, `wave`, or `snake` back to the sketch.
 6. The sketch draws the corresponding design on the LED matrix for three seconds.
+7. Python also publishes each recognized movement to the Wand Duel page served on port 8000.
+
+The duel maps `updown` to Fireball, `wave` to Ward, and `snake` to Lightning. Start the Arduino app and open `http://localhost:8000/` to play; mouse-drawn spell gestures remain available as an alternative. The app also prints a network URL at startup for access from another device on the same network.
 
 The sketch also names the model's expected classes in `app.yaml`:
 
@@ -88,6 +91,8 @@ These packages are provided by the Arduino app runtime and are not declared in `
 
 `index.html` is a responsive, self-contained browser scene. It draws a mage beneath a moon using Canvas 2D pixel-style shapes and redraws the scene through `requestAnimationFrame()`.
 
+`Example Wand Duel.html` is served by the movement app on port 8000. The page polls its same-origin movement endpoint and casts the corresponding spell when Python reports a recognized Modulino gesture.
+
 No build step or third-party package is required.
 
 ### Run locally
@@ -138,7 +143,7 @@ Microphone access and `PyAudio` installation may require operating-system-specif
 - Motion detection confidence is currently set to `0.7`.
 - Sensor readings are converted from g to m/s^2 before model input.
 - The LED matrix designs are placeholders and can be replaced with custom 8-by-13 patterns.
-- The browser scene is independent from the Arduino movement app.
+- `Example Wand Duel.html` requires the movement app to be running at `http://localhost:8000/` for Modulino input; mouse-drawn spells work when opened separately.
 - The speech test is a separate experiment and does not currently connect to the Arduino bridge or browser page.
 
 ## Troubleshooting
