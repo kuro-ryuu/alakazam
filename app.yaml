@@ -1,4 +1,4 @@
-name: Movement Template
+name: Alakazam
 description: "Workshop template: the Motion detection brick recognises Modulino Movement gestures (updown, wave, snake) and the sketch shows your own design on the LED matrix for each one."
 ports: []
 bricks:
