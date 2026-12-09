@@ -19,17 +19,6 @@ uint8_t lunge_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 };
 
-uint8_t circle_design[104] = {
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-};
-
 uint8_t diagonal_design[104] = {
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -42,16 +31,70 @@ uint8_t diagonal_design[104] = {
 };
 
 const unsigned long SHOW_TIME = 3000;  // how long a design stays on (ms)
+const unsigned long PORTAL_FRAME_TIME = 220;
+const uint8_t PORTAL_FRAME_COUNT = 9;
 unsigned long shownAt = 0;
+unsigned long portalFrameAt = 0;
+uint8_t portalFrame = 0;
 bool showing = false;
+bool portalAnimationActive = false;
+
+void setPixel(uint8_t *design, int x, int y, uint8_t brightness) {
+  if (x >= 0 && x < 13 && y >= 0 && y < 8) {
+    design[y * 13 + x] = brightness;
+  }
+}
+
+void drawPortal(uint8_t *design, int x, int y) {
+  setPixel(design, x, y - 1, 7);
+  setPixel(design, x - 1, y, 7);
+  setPixel(design, x + 1, y, 7);
+  setPixel(design, x, y + 1, 7);
+  setPixel(design, x - 1, y - 1, 3);
+  setPixel(design, x + 1, y - 1, 3);
+  setPixel(design, x - 1, y + 1, 3);
+  setPixel(design, x + 1, y + 1, 3);
+}
+
+void drawPortalFrame(uint8_t frame) {
+  uint8_t design[104] = {0};
+  drawPortal(design, 3, 4);
+
+  // A small figure marks the enemy beneath the second portal.
+  setPixel(design, 11, 4, 5);
+  setPixel(design, 10, 5, 3);
+  setPixel(design, 11, 5, 7);
+  setPixel(design, 12, 5, 3);
+  setPixel(design, 11, 6, 5);
+
+  if (frame < 6) {
+    const int attackX = 8 - frame;
+    setPixel(design, attackX, 4, 7);
+    setPixel(design, attackX + 1, 4, 3);
+  } else {
+    drawPortal(design, 10, 1);
+    const int attackY = frame - 4;
+    setPixel(design, 10, attackY, 7);
+    if (attackY > 2) {
+      setPixel(design, 10, attackY - 1, 3);
+    }
+  }
+
+  matrix.draw(design);
+}
 
 // Called by Python with the name of the detected movement
 void movement_detected(String name) {
   if (name == "lunge") {
+    portalAnimationActive = false;
     matrix.draw(lunge_design);
   } else if (name == "circle") {
-    matrix.draw(circle_design);
+    portalFrame = 0;
+    portalFrameAt = millis();
+    portalAnimationActive = true;
+    drawPortalFrame(portalFrame);
   } else if (name == "diagonal") {
+    portalAnimationActive = false;
     matrix.draw(diagonal_design);
   }
   shownAt = millis();
@@ -80,8 +123,19 @@ void loop() {
     );
   }
 
+  if (portalAnimationActive && millis() - portalFrameAt >= PORTAL_FRAME_TIME) {
+    portalFrameAt = millis();
+    if (portalFrame + 1 < PORTAL_FRAME_COUNT) {
+      portalFrame++;
+      drawPortalFrame(portalFrame);
+    } else {
+      portalAnimationActive = false;
+    }
+  }
+
   // Turn the design off after a few seconds
   if (showing && millis() - shownAt > SHOW_TIME) {
+    portalAnimationActive = false;
     matrix.clear();
     showing = false;
   }

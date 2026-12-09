@@ -46,15 +46,14 @@ The feature thresholds and one-second window are starting values, not a trained 
 
 ### LED matrix designs
 
-Each gesture has a `104`-element array in `sketch/sketch.ino`, which represents an 8-row by 13-column matrix. Pixel values range from `0` (off) to `7` (full brightness).
+The lunge and diagonal designs use `104`-element arrays in `sketch/sketch.ino`, representing an 8-row by 13-column matrix. Pixel values range from `0` (off) to `7` (full brightness). Circle is drawn as a sequence of animation frames.
 
 The matrices to customize are:
 
 - `lunge_design`
-- `circle_design`
 - `diagonal_design`
 
-When a gesture is detected, `movement_detected()` selects the matching array and calls `matrix.draw()`. The image is cleared after `SHOW_TIME`, currently 3000 milliseconds.
+When a gesture is detected, `movement_detected()` selects the matching display. Lunge and diagonal show their designs; circle plays a short LED-matrix animation in which an incoming attack enters one portal and exits a second portal above the enemy, redirecting the attack back toward them. The animation does not block sensor updates. The display is cleared after `SHOW_TIME`, currently 3000 milliseconds.
 
 ## Arduino Setup
 
