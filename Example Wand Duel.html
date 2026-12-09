@@ -14,11 +14,14 @@ canvas{display:block;width:100%;height:100%;cursor:none;touch-action:none}
 .chip b{font-size:16px;margin-right:4px}.o b{color:#ff9a4d}.l b{color:#ffe66b}.d b{color:#6bd6ff}
 .chip small{color:var(--dim);display:block;font-size:11px}
 #movement-status{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);padding:6px 10px;border:1px solid #4b4690;border-radius:10px;background:var(--chip);color:var(--dim);font:12px Georgia,serif;white-space:nowrap;pointer-events:none}
+#pause-button{position:fixed;z-index:1;top:calc(88px + env(safe-area-inset-top,0px));right:16px;padding:8px 14px;border:1px solid #7d74cc;border-radius:8px;background:var(--chip);color:var(--ink);font: bold 14px Georgia,serif;cursor:pointer}
+#pause-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="movement-status" role="status" aria-live="polite">Connecting to Modulino…</div>
+<button id="pause-button" type="button" aria-label="Pause game" aria-pressed="false" title="Pause or resume the game with Spacebar">Pause</button>
 <div id="legend">
   <div class="chip o"><b>↕ Updown</b>Fireball<small>offense · heavy hit · 30 mana</small></div>
   <div class="chip d"><b>〰 Wave</b>Ward<small>defense · blocks 4s · 20 mana</small></div>
@@ -29,14 +32,30 @@ const c=document.getElementById('c'),x=c.getContext('2d');
 let W,H;
 function rs(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0)}
 addEventListener('resize',rs);rs();
+const pauseButton=document.getElementById('pause-button');
 const stars=Array.from({length:80},()=>({x:Math.random(),y:Math.random()*.7,r:Math.random()*1.5+.3,p:Math.random()*6}));
 let m={x:W/2,y:H/2},drawing=false,pts=[],ghosts=[],proj=[],fx=[];
-let P,E,toast={t:'',life:0,col:'#fff'},over=null,time=0;
+let P,E,toast={t:'',life:0,col:'#fff'},over=null,time=0,paused=false;
 const MAX_MANA=100,MANA_REGEN=12,SPELL_MANA_COST={fire:30,ward:20,bolt:15};
-function reset(){P={hp:100,shield:0,mana:MAX_MANA,exhausted:false};E={hp:100,t:2,hit:0};proj=[];fx=[];over=null}
+function reset(){P={hp:100,shield:0,mana:MAX_MANA,exhausted:false};E={hp:100,t:2,hit:0};proj=[];fx=[];over=null;paused=false;updatePauseButton()}
 reset();
 const pp=()=>({x:W*.13,y:H*.62}), ep=()=>({x:W*.84,y:H*.45+Math.sin(time*1.5)*14});
 const say=(t,col)=>toast={t,life:1.4,col};
+function updatePauseButton(){
+  pauseButton.textContent=paused?'Resume':'Pause';
+  pauseButton.setAttribute('aria-label',paused?'Resume game':'Pause game');
+  pauseButton.setAttribute('aria-pressed',String(paused));
+}
+function togglePause(){
+  if(over)return;
+  paused=!paused;
+  if(paused){drawing=false;pts=[]}
+  updatePauseButton();
+}
+pauseButton.addEventListener('click',togglePause);
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();if(!e.repeat)togglePause()}
+});
 const movementSpells={updown:'fire',wave:'ward',snake:'bolt'};
 const movementStatus=document.getElementById('movement-status');
 let movementCursor=0,movementConnected=null;
@@ -68,7 +87,7 @@ async function pollMovement(){
 }
 
 function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
-c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);m=pos(e);if(over){reset();return}drawing=true;pts=[{...m}]});
+c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);m=pos(e);if(over){reset();return}if(paused)return;drawing=true;pts=[{...m}]});
 c.addEventListener('pointermove',e=>{m=pos(e);if(drawing){const l=pts[pts.length-1];if(Math.hypot(m.x-l.x,m.y-l.y)>3)pts.push({...m})}});
 c.addEventListener('pointerup',()=>{if(!drawing)return;drawing=false;cast(pts);pts=[]});
 
@@ -93,7 +112,7 @@ function recognize(p){
   return'fizzle'}
 
 function castSpell(s,origin={x:pp().x,y:pp().y-60}){
-  if(over)return;
+  if(over||paused)return;
   if(P.exhausted){say('MANA DEPLETED · WAIT FOR FULL','#6bd6ff');return}
   const cost=SPELL_MANA_COST[s];
   if(P.mana<cost){say('NOT ENOUGH MANA','#6bd6ff');return}
@@ -110,6 +129,7 @@ function castSpell(s,origin={x:pp().x,y:pp().y-60}){
   checkEnd()}
 
 function cast(p){
+  if(paused)return;
   const s=recognize(p);
   if(s==='ward'||s==='bolt'||s==='fire')castSpell(s,m);
   else say(s===null?'too small…':'fizzle – needs a corner','#9a96c8');
@@ -119,6 +139,7 @@ function cast(p){
 function checkEnd(){if(E.hp<=0){E.hp=0;over='VICTORY'}else if(P.hp<=0){P.hp=0;over='DEFEATED'}}
 
 function update(dt){
+  if(paused)return;
   time+=dt;if(over)return;
   P.mana=Math.min(MAX_MANA,P.mana+MANA_REGEN*dt);
   if(P.exhausted&&P.mana>=MAX_MANA)P.exhausted=false;
@@ -177,6 +198,7 @@ function render(){
   const w=Math.min(220,W*.35);bar(W-16-w,32,w,E.hp,'#b86bff','Shadow Wisp');
   if(toast.life>0){x.globalAlpha=Math.min(1,toast.life);x.fillStyle=toast.col;x.font='bold 34px Georgia';x.textAlign='center';x.shadowColor=toast.col;x.shadowBlur=18;x.fillText(toast.t,W/2,H*.3);x.shadowBlur=0;x.globalAlpha=1;x.textAlign='left'}
   if(over){x.fillStyle='rgba(5,5,20,.6)';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle=over==='VICTORY'?'#ffe66b':'#ff6b8a';x.font='bold 52px Georgia';x.fillText(over,W/2,H/2);x.fillStyle='#e9e6ff';x.font='18px Georgia';x.fillText('click to duel again',W/2,H/2+40);x.textAlign='left'}
+  else if(paused){x.fillStyle='rgba(5,5,20,.62)';x.fillRect(0,0,W,H);x.textAlign='center';x.fillStyle='#e9e6ff';x.font='bold 52px Georgia';x.fillText('PAUSED',W/2,H/2);x.font='18px Georgia';x.fillText('Press Space or select Resume to continue',W/2,H/2+40);x.textAlign='left'}
   else if(time<6&&!drawing){x.fillStyle='rgba(233,230,255,.7)';x.font='15px Georgia';x.textAlign='center';x.fillText('Move the Modulino to cast · draw a shape with the mouse as an alternative',W/2,H*.88-50);x.textAlign='left'}
 }
 let last=performance.now();
