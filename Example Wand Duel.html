@@ -49,6 +49,7 @@ const enemyAttackInterval=()=>5*(1-.05*Math.min(difficulty-1,10));
 const enemyWardChance=()=>Math.min(.35,.05*difficulty);
 const enemyDamage=()=>12*Math.pow(1.05,Math.max(0,difficulty-11));
 const enemyMaxHp=()=>100*Math.pow(1.05,difficulty-1);
+const PLAYER_HIT_OFFSET_Y=-40;
 const PLAYER_SHIELD_OFFSET_Y=-90;
 const ELEM={
   ice:{name:'FROST WARD · SLOW',c:'#6bd6ff',c2:'#bff0ff',rgb:'107,214,255',rgb2:'191,240,255',hex:'#8fe3ff'},
@@ -192,7 +193,7 @@ function update(dt){
   if(E.burn>0){E.burn=Math.max(0,E.burn-dt);E.hp-=5*dt;if(Math.random()<dt*16){const e0=ep();emit(e0.x+(Math.random()-.5)*50,e0.y+10,1,{ang:-1.57,spread:.6,sp:70,life:.6,r:4,col:'#ff9a4d',g:-40})}}
   if(E.stun>0&&Math.random()<dt*20){const e0=ep();emit(e0.x+(Math.random()-.5)*40,e0.y-50,1,{sp:60,life:.4,r:2,col:'#ffe66b'})}
   if(E.stun<=0)E.t-=dt*(E.slow>0?.5:1);
-  if(E.t<=0){E.t=enemyAttackInterval();const a=pp(),e=ep(),dx=a.x-e.x,dy=a.y-40-e.y,d=Math.hypot(dx,dy);
+  if(E.t<=0){E.t=enemyAttackInterval();const a=pp(),e=ep(),dx=a.x-e.x,dy=a.y+PLAYER_HIT_OFFSET_Y-e.y,d=Math.hypot(dx,dy);
     proj.push({x:e.x,y:e.y,vx:dx/d*(E.slow>0?150:250),vy:dy/d*(E.slow>0?150:250),own:'e',col:'#b86bff',r:11,dmg:enemyDamage()})}
   for(const q of proj){q.x+=q.vx*dt;q.y+=q.vy*dt;
     if(q.own==='p')emit(q.x,q.y,3,{ang:Math.atan2(-q.vy,-q.vx),spread:.8,sp:90,life:.5,r:5,col:Math.random()<.5?'#ff9a4d':'#ffd36b',g:-60});else emit(q.x,q.y,1,{sp:30,life:.5,r:3,col:'#b86bff'});
@@ -202,8 +203,8 @@ function update(dt){
       const impactCol=blocked?'#71f0cf':q.col;
       q.dead=true;fx.push({k:'burst',x:q.x,y:q.y,life:.5,col:impactCol},{k:'ring',x:q.x,y:q.y,life:.4,col:impactCol});
       emit(q.x,q.y,22,{sp:220,life:.5,r:3,col:impactCol,g:80});shake=3}}
-    else{const a=pp(),shieldY=a.y+PLAYER_SHIELD_OFFSET_Y;if(Math.hypot(q.x-a.x,q.y-shieldY)<(P.shield>0?70:30)){q.dead=true;
-      if(P.shield>0){const el=ELEM[P.elem],e2=ep();fx.push({k:'ripple',ang:Math.atan2(q.y-shieldY,q.x-a.x),life:.5,col:el.c});emit(q.x,q.y,16,{sp:170,life:.45,r:2.5,col:el.c2});shake=1.5;
+    else{const a=pp(),hitY=a.y+(P.shield>0?PLAYER_SHIELD_OFFSET_Y:PLAYER_HIT_OFFSET_Y);if(Math.hypot(q.x-a.x,q.y-hitY)<(P.shield>0?70:30)){q.dead=true;
+      if(P.shield>0){const el=ELEM[P.elem],e2=ep();fx.push({k:'ripple',ang:Math.atan2(q.y-hitY,q.x-a.x),life:.5,col:el.c});emit(q.x,q.y,16,{sp:170,life:.45,r:2.5,col:el.c2});shake=1.5;
         if(P.elem==='fire')E.burn=3;else if(P.elem==='bolt')E.stun=1.5;else E.slow=3;
         if(P.elem==='bolt'){const b=[{x:q.x,y:q.y}];for(let i=1;i<=7;i++)b.push({x:q.x+(e2.x-q.x)*i/7+(i<7?(Math.random()-.5)*40:0),y:q.y+(e2.y-q.y)*i/7+(i<7?(Math.random()-.5)*40:0)});fx.push({k:'bolt',pts:b,life:.3})}
         else fx.push({k:'ring',x:e2.x,y:e2.y,life:.4,col:el.c})}else{P.hp-=q.dmg;shake=4;flash={col:'#ff3b5c',a:.1};fx.push({k:'burst',x:q.x,y:q.y,life:.5,col:q.col})}}}
