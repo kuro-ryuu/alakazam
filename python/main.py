@@ -50,6 +50,17 @@ class DuelRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(body)
             return
 
+        if request.path in ("/assets/player.png", "/assets/enemy.png"):
+            image_name = request.path.rsplit("/", 1)[1]
+            image = Path(__file__).resolve().parents[1] / "assets" / image_name
+            body = image.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         self.send_error(404)
 
     def log_message(self, format, *args):
