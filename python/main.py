@@ -4,7 +4,6 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from mimetypes import guess_type
 
 from arduino.app_utils import App, Bridge
 from arduino.app_bricks.motion_detection import MotionDetection
@@ -52,14 +51,11 @@ class DuelRequestHandler(BaseHTTPRequestHandler):
             return
 
         if request.path in ("/assets/player.png", "/assets/enemy.png"):
-            asset = Path(__file__).resolve().parents[1] / request.path.lstrip("/")
-            if not asset.is_file():
-                self.send_error(404)
-                return
-            body = asset.read_bytes()
-            content_type = guess_type(asset.name)[0] or "application/octet-stream"
+            image_name = request.path.rsplit("/", 1)[1]
+            image = Path(__file__).resolve().parents[1] / "assets" / image_name
+            body = image.read_bytes()
             self.send_response(200)
-            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Type", "image/png")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -68,6 +64,12 @@ class DuelRequestHandler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def log_message(self, format, *args):
+        if (
+            urlsplit(self.path).path == "/movement"
+            and len(args) > 1
+            and args[1] in {"200", "204"}
+        ):
+            return
         print(f"Duel server: {format % args}")
 
 
@@ -79,6 +81,22 @@ def publish_movement(name: str):
 
 def get_network_ip() -> str:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            import fcntl
+        except ImportError:
+            fcntl = None
+
+        if fcntl is not None:
+            for _, interface in socket.if_nameindex():
+                try:
+                    request = interface.encode("utf-8")[:15].ljust(256, b"\0")
+                    response = fcntl.ioctl(probe.fileno(), 0x8915, request)
+                except OSError:
+                    continue
+                address = socket.inet_ntoa(response[20:24])
+                if address.startswith("10."):
+                    return address
+
         probe.connect(("8.8.8.8", 80))
         return probe.getsockname()[0]
 
@@ -123,7 +141,10 @@ try:
 except OSError as error:
     print(f"Could not determine the network IP for remote access: {error}")
 else:
+    print(f"Detected IP address: {network_ip}")
     if not network_ip.startswith("127."):
         print(f"Access Wand Duel from another device at http://{network_ip}:8000/")
+    else:
+        print("Remote access is unavailable because the detected address is loopback.")
 
 App.run()
