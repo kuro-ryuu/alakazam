@@ -65,3 +65,4 @@ Microphone permissions and PyAudio installation may require additional operating
 | `document.md` | Detailed project, setup, and troubleshooting documentation |
 
 The Arduino app runtime provides the `arduino.app_utils` and `arduino.app_bricks.motion_detection` packages used by the movement service; these are separate from the speech demo dependencies in `requirements.txt`.
+
