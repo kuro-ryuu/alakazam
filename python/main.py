@@ -141,7 +141,10 @@ try:
 except OSError as error:
     print(f"Could not determine the network IP for remote access: {error}")
 else:
+    print(f"Detected IP address: {network_ip}")
     if not network_ip.startswith("127."):
         print(f"Access Wand Duel from another device at http://{network_ip}:8000/")
+    else:
+        print("Remote access is unavailable because the detected address is loopback.")
 
 App.run()
