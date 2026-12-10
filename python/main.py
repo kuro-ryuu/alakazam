@@ -79,6 +79,22 @@ def publish_movement(name: str):
 
 def get_network_ip() -> str:
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            import fcntl
+        except ImportError:
+            fcntl = None
+
+        if fcntl is not None:
+            for _, interface in socket.if_nameindex():
+                try:
+                    request = interface.encode("utf-8")[:15].ljust(256, b"\0")
+                    response = fcntl.ioctl(probe.fileno(), 0x8915, request)
+                except OSError:
+                    continue
+                address = socket.inet_ntoa(response[20:24])
+                if address.startswith("10."):
+                    return address
+
         probe.connect(("8.8.8.8", 80))
         return probe.getsockname()[0]
 
@@ -124,9 +140,6 @@ except OSError as error:
     print(f"Could not determine the network IP for remote access: {error}")
 else:
     if not network_ip.startswith("127."):
-        print(f"Access Wand Duel from another device at http://{network_ip}:8000/")
-    # Also print 10.x.x.x addresses for Android devices on Wi-Fi
-    if network_ip.startswith("10."):
         print(f"Access Wand Duel from another device at http://{network_ip}:8000/")
 
 App.run()
