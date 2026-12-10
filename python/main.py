@@ -4,7 +4,6 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
-from mimetypes import guess_type
 
 from arduino.app_utils import App, Bridge
 from arduino.app_bricks.motion_detection import MotionDetection
@@ -46,20 +45,6 @@ class DuelRequestHandler(BaseHTTPRequestHandler):
             body = page.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
-
-        if request.path in ("/assets/player.png", "/assets/enemy.png"):
-            asset = Path(__file__).resolve().parents[1] / request.path.lstrip("/")
-            if not asset.is_file():
-                self.send_error(404)
-                return
-            body = asset.read_bytes()
-            content_type = guess_type(asset.name)[0] or "application/octet-stream"
-            self.send_response(200)
-            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
