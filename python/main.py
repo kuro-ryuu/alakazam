@@ -53,6 +53,12 @@ class DuelRequestHandler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def log_message(self, format, *args):
+        if (
+            urlsplit(self.path).path == "/movement"
+            and len(args) > 1
+            and args[1] in {"200", "204"}
+        ):
+            return
         print(f"Duel server: {format % args}")
 
 
