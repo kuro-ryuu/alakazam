@@ -1,12 +1,11 @@
 # Alakazam
 
-Alakazam is an interactive magic project that combines Arduino motion sensing, gesture recognition, an LED matrix, and browser-based scenes. Recognized Modulino Movement gestures trigger spells in the Wand Duel game and matching designs on the matrix.
+Alakazam is an interactive magic project that combines Arduino motion sensing, gesture recognition, and browser-based scenes. Recognized Modulino Movement gestures trigger spells in the Wand Duel game and matching designs on the matrix.
 
 ## What’s included
 
 - **Wand Duel** — a browser game with Fireball, Ward, and Lightning spells, gesture or mouse-drawn controls, health bars, and a regenerating mana system.
 - **Movement app** — a Python service that recognizes `updown`, `wave`, and `snake` gestures and serves the duel on port 8000.
-- **Arduino sketch** — reads Modulino Movement sensor data and displays gesture-specific patterns on the LED matrix.
 - **Night Mage scene** — a standalone Canvas scene in `index.html`.
 - **Speech recognition demo** — an offline Vosk microphone test in `test_vosk.py`.
 
@@ -14,7 +13,7 @@ Alakazam is an interactive magic project that combines Arduino motion sensing, g
 
 ### With the Arduino movement sensor
 
-You’ll need an Arduino board supported by the Arduino Zephyr platform, a Modulino Movement sensor, an Arduino LED matrix, and the Arduino app development environment.
+You’ll need an Arduino board supported by the Arduino Zephyr platform, a Modulino Movement sensor, and the Arduino app development environment.
 
 1. Open this project in the Arduino development environment and select your board and serial port.
 2. Install the sketch libraries listed in `sketch/sketch.yaml` and upload `sketch/sketch.ino`.
@@ -41,7 +40,7 @@ Open `Example Wand Duel.html` in a browser to play with mouse-drawn gestures. Mo
 
 Open `index.html` in a browser to view the standalone Canvas scene. It has no build step or external dependencies.
 
-### Speech recognition
+### Speech recognition (EXPERIMENTAL)
 
 The speech demo uses the default microphone and the bundled `vosk-model-small-en-us-0.15` English model. Install its Python dependencies and start the demo:
 
@@ -58,7 +57,6 @@ Microphone permissions and PyAudio installation may require additional operating
 | --- | --- |
 | `app.yaml` | Arduino app metadata and motion-detection model configuration |
 | `python/main.py` | Motion recognition callbacks and the Wand Duel web server |
-| `sketch/sketch.ino` | Sensor sampling and LED matrix gesture patterns |
 | `sketch/sketch.yaml` | Arduino platform and library profile |
 | `Example Wand Duel.html` | Gesture-controlled browser game |
 | `index.html` | Standalone Night Mage Canvas scene |
