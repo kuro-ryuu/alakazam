@@ -125,5 +125,8 @@ except OSError as error:
 else:
     if not network_ip.startswith("127."):
         print(f"Access Wand Duel from another device at http://{network_ip}:8000/")
+    # Also print 10.x.x.x addresses for Android devices on Wi-Fi
+    if network_ip.startswith("10."):
+        print(f"Access Wand Duel from another device at http://{network_ip}:8000/")
 
 App.run()
